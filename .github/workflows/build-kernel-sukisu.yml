@@ -148,7 +148,8 @@ jobs:
           if [ "${{ inputs.SOURCECODE_BRANCH }}" = "T" ]; then
             patch -p1 < $GITHUB_WORKSPACE/Patches/susfs_patch_base.patch
             patch -p1 < $GITHUB_WORKSPACE/Patches/susfs_patch_fdinfo.patch
-            patch -p1 < $GITHUB_WORKSPACE/Patches/susfs_patch_readdir.patch
+            # fs/readdir.c SUS_PATH hooks are already included in the generic susfs_patch_to_4.14.patch above;
+            # applying the older supplemental readdir patch again fails and is therefore intentionally skipped.
           elif [ "${{ inputs.SOURCECODE_BRANCH }}" = "U-dev" ]; then
             patch -p1 < $GITHUB_WORKSPACE/Patches/susfs_patch_newuname.patch
           fi
