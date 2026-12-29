@@ -131,7 +131,9 @@ jobs:
         with:
           repository: JackA1ltman/NonGKI_Kernel_Build_2nd
           sparse-checkout: Patches/Patch
-          ref: mainline
+          # Pin the generic SUSFS patch to the revision current when this ares workflow was last updated.
+          # mainline has since changed APIs (e.g. inotify_fdinfo local mnt) that break the supplemental patches.
+          ref: ebdd2d725ee26c2dc7b2578d40482a06dc621fc9
           path: susfs_patch
 
       - name: Patch Kernel
