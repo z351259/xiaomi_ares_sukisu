@@ -1,0 +1,68 @@
+--- a/mm/memory.c
++++ b/mm/memory.c
+@@ -80,6 +80,10 @@
+ #include <asm/tlb.h>
+ #include <asm/tlbflush.h>
+ #include <asm/pgtable.h>
++
++#ifdef CONFIG_KSU_SUSFS_SUS_MAP
++#include <linux/susfs_def.h>
++#endif
+ 
+ #include "internal.h"
+ 
+--- a/fs/proc/base.c
++++ b/fs/proc/base.c
+@@ -872,10 +872,10 @@
+ 	while (count > 0) {
+ 		int this_len = min_t(int, count, PAGE_SIZE);
+ #ifdef CONFIG_KSU_SUSFS_SUS_MAP
+-		vma = find_vma(mm, addr);
+-		if (vma && vma->vm_file) {
+-			struct inode *inode = file_inode(vma->vm_file);
+-			if (unlikely(inode->i_mapping->flags & BIT_SUS_MAPS) && susfs_is_current_proc_umounted()) {
++		{
++			struct vm_area_struct *vma = find_vma(mm, addr);
++			if (vma && vma->vm_file &&
++			    SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file))) {
+ 				if (write) {
+ 					copied = -EFAULT;
+ 				} else {
+--- a/fs/proc/task_mmu.c
++++ b/fs/proc/task_mmu.c
+@@ -350,6 +350,13 @@
+ 		   pgoff,
+ 		   MAJOR(dev), MINOR(dev), ino);
+ }
++
++#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
++extern void susfs_sus_kstat_spoof_show_map_vma(struct inode *inode, dev_t *out_dev, unsigned long *out_ino);
++#endif
++#ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
++extern int susfs_open_redirect_spoof_show_map_vma(struct inode *inode, unsigned long *out_ino, dev_t *out_dev, char *spoofed_name);
++#endif
+ 
+ static void
+ show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
+@@ -903,9 +910,7 @@
+ #ifdef CONFIG_KSU_SUSFS_SUS_MAP
+ 	if (vma->vm_file) {
+ 		struct inode *inode = file_inode(vma->vm_file);
+-		if (inode->i_mapping &&
+-			unlikely(test_bit(AS_FLAGS_SUS_MAP, &inode->i_mapping->flags) &&
+-			susfs_is_current_proc_umounted_app()))
++		if (SUSFS_IS_INODE_SUS_MAP(inode))
+ 		{
+ 			seq_printf(m,
+ 				"Size:           %8lu kB\n"
+@@ -934,9 +939,7 @@
+ #ifdef CONFIG_KSU_SUSFS_SUS_MAP
+ 	if (vma->vm_file) {
+ 		struct inode *inode = file_inode(vma->vm_file);
+-		if (inode->i_mapping &&
+-			unlikely(test_bit(AS_FLAGS_SUS_MAP, &inode->i_mapping->flags) &&
+-			susfs_is_current_proc_umounted_app()))
++		if (SUSFS_IS_INODE_SUS_MAP(inode))
+ 		{
+ 			seq_puts(m, "VmFlags: mr mw me");
+ 			seq_putc(m, '\n');
