@@ -62,12 +62,31 @@ jobs:
       
       - name: Setup Cross-compile toolchain
         run: |
+          set -euo pipefail
           mkdir -p toolchain
-          cd toolchain
-          wget -q https://github.com/Mandi-Sa/clang/releases/download/amd64-kernel-arm_static-23/llvm23.0.0-binutils2.45.1_amd64-kernel-arm_static-20260224.7z
-          7za x llvm23.0.0-binutils2.45.1_amd64-kernel-arm_static-20260224.7z
-          rm llvm23.0.0-binutils2.45.1_amd64-kernel-arm_static-20260224.7z
-      
+          ok=0
+          for asset in \
+            llvm23.0.0-binutils2.45.1_amd64-kernel-arm_static-20260224.7z \
+            llvm23.0.0-binutils2.45.1_amd64-kernel-arm_static-20260308.7z \
+            llvm23.0.0-binutils2.45.1_amd64-kernel-arm_static-20260215.7z; do
+            url="https://github.com/Mandi-Sa/clang/releases/download/amd64-kernel-arm_static-23/$asset"
+            rm -f "$RUNNER_TEMP/llvm.7z"
+            if curl -fL --retry 6 --retry-all-errors --retry-delay 5 --connect-timeout 30 -o "$RUNNER_TEMP/llvm.7z" "$url"; then
+              magic=$(head -c 6 "$RUNNER_TEMP/llvm.7z" | od -An -tx1 | tr -d ' \n')
+              echo "Downloaded $asset magic=$magic bytes=$(stat -c%s "$RUNNER_TEMP/llvm.7z")"
+              if [ "$magic" = "377abcaf271c" ]; then
+                if 7z x -y -o"$GITHUB_WORKSPACE/toolchain" "$RUNNER_TEMP/llvm.7z" >/dev/null; then
+                  ok=1
+                  break
+                fi
+              fi
+            fi
+            echo "::warning::Toolchain asset $asset failed, trying next"
+          done
+          rm -f "$RUNNER_TEMP/llvm.7z"
+          if [ "$ok" != "1" ]; then echo "::error::All toolchain assets failed"; exit 1; fi
+          test -x toolchain/bin/clang
+          ls -la toolchain | head -20
       - name: Set up ReSukiSU
         working-directory: kernel
         run: |
