@@ -13,9 +13,10 @@ on:
         required: true
         default: 'U-dev'
       SUKISU_BRANCH:
-        description: 'ReSukiSU 分支名称或修订版'
+        description: 'ReSukiSU/BakaSU 分支名称或修订版'
         required: true
-        default: 'main'
+        # Pinned to the July 2026 revision compatible with pinned SUSFS v2.2 generic patch.
+        default: '220c915f0c81535cac55b5d26ff10d3ea46f4f7e'
 
 jobs:
   build:
@@ -148,9 +149,13 @@ jobs:
           patch -p1 < $GITHUB_WORKSPACE/susfs_patch/Patches/Patch/susfs_patch_to_4.14.patch || true
           patch -p1 < $GITHUB_WORKSPACE/Patches/susfs_patch_taskmmu.patch
           if [ "${{ inputs.SOURCECODE_BRANCH }}" = "T" ]; then
-            # fs/proc/base.c mem_rw SUS_MAP protection is superseded by the pinned generic patch's mm/memory.c hooks;
-            # the legacy supplemental base patch uses removed BIT_SUS_MAPS and fails compilation.
+            patch -p1 < $GITHUB_WORKSPACE/Patches/susfs_patch_base.patch
             patch -p1 < $GITHUB_WORKSPACE/Patches/susfs_patch_fdinfo.patch
+            # Branch-T fixes for the pinned 2026-07-14 SUSFS patch:
+            # - mm/memory.c: restore susfs_def.h include rejected by the pinned generic patch
+            # - proc/base.c: declare local vma and use the pinned SUSFS_IS_INODE_SUS_MAP macro
+            # - proc/task_mmu.c: add extern declarations rejected by the pinned generic patch
+            git apply $GITHUB_WORKSPACE/Patches/ares_pinned_compat.patch
             # fs/readdir.c SUS_PATH hooks are already included in the generic susfs_patch_to_4.14.patch above;
             # applying the older supplemental readdir patch again fails and is therefore intentionally skipped.
           elif [ "${{ inputs.SOURCECODE_BRANCH }}" = "U-dev" ]; then
@@ -159,11 +164,12 @@ jobs:
 
       - name: Copy defconfig
         run: |
+          # KSU_SUSFS is a hook-choice value in BakaSU; CONFIG_KSU_MANUAL_HOOK must not be appended alongside it.
+          # KALLSYMS_ALL is needed by the static-symbol export checks; KPM stays optional below.
+          echo "CONFIG_KALLSYMS_ALL=y" >> $GITHUB_WORKSPACE/Patches/ares_user_defconfig_append
           if [ "${{ inputs.enable_feature_kpm }}" = "true" ]; then
-            echo "CONFIG_KALLSYMS_ALL=y" >> $GITHUB_WORKSPACE/Patches/ares_user_defconfig_append
             echo "CONFIG_KPM=y" >> $GITHUB_WORKSPACE/Patches/ares_user_defconfig_append
           fi
-          echo "CONFIG_KSU_MANUAL_HOOK=y" >> $GITHUB_WORKSPACE/Patches/ares_user_defconfig_append
           cat $GITHUB_WORKSPACE/Patches/ares_user_defconfig_append >> $GITHUB_WORKSPACE/kernel/arch/arm64/configs/ares_user_defconfig
       
       - name: Build Kernel for K40GE
