@@ -155,7 +155,7 @@ jobs:
             # - mm/memory.c: restore susfs_def.h include rejected by the pinned generic patch
             # - proc/base.c: declare local vma and use the pinned SUSFS_IS_INODE_SUS_MAP macro
             # - proc/task_mmu.c: add extern declarations rejected by the pinned generic patch
-            git apply $GITHUB_WORKSPACE/Patches/ares_pinned_compat.patch
+            python3 $GITHUB_WORKSPACE/Patches/ares_pinned_fixups.py $PWD
             # fs/readdir.c SUS_PATH hooks are already included in the generic susfs_patch_to_4.14.patch above;
             # applying the older supplemental readdir patch again fails and is therefore intentionally skipped.
           elif [ "${{ inputs.SOURCECODE_BRANCH }}" = "U-dev" ]; then
