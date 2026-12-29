@@ -148,7 +148,8 @@ jobs:
           patch -p1 < $GITHUB_WORKSPACE/susfs_patch/Patches/Patch/susfs_patch_to_4.14.patch || true
           patch -p1 < $GITHUB_WORKSPACE/Patches/susfs_patch_taskmmu.patch
           if [ "${{ inputs.SOURCECODE_BRANCH }}" = "T" ]; then
-            patch -p1 < $GITHUB_WORKSPACE/Patches/susfs_patch_base.patch
+            # fs/proc/base.c mem_rw SUS_MAP protection is superseded by the pinned generic patch's mm/memory.c hooks;
+            # the legacy supplemental base patch uses removed BIT_SUS_MAPS and fails compilation.
             patch -p1 < $GITHUB_WORKSPACE/Patches/susfs_patch_fdinfo.patch
             # fs/readdir.c SUS_PATH hooks are already included in the generic susfs_patch_to_4.14.patch above;
             # applying the older supplemental readdir patch again fails and is therefore intentionally skipped.
